@@ -1,0 +1,1253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DriveThrudle — Guess the Fast Food Price!</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Fredoka for bold retro fast-food signage, Inter for clean UI, JetBrains Mono for authentic thermal receipt -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        display: ['Fredoka', 'sans-serif'],
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        ketchup: '#D9232E',
+                        ketchupDark: '#B01720',
+                        mustard: '#FFC72C',
+                        mustardDark: '#E5AE12',
+                        cream: '#FDF8EE',
+                        paper: '#FAF9F5',
+                        charcoal: '#1E1B18',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #FDF8EE;
+            background-image: radial-gradient(#E5DEC9 1px, transparent 1px);
+            background-size: 20px 20px;
+            color: #1E1B18;
+            overflow-x: hidden;
+        }
+
+        /* Retro Diner Card Shadow */
+        .diner-card {
+            box-shadow: 0 6px 0 #1E1B18;
+            border: 3px solid #1E1B18;
+        }
+
+        .diner-btn {
+            box-shadow: 0 4px 0 #1E1B18;
+            border: 2.5px solid #1E1B18;
+            transition: all 0.1s ease;
+        }
+        .diner-btn:hover:not(:disabled) {
+            transform: translateY(-1px);
+            box-shadow: 0 5px 0 #1E1B18;
+        }
+        .diner-btn:active:not(:disabled) {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #1E1B18;
+        }
+
+        /* Serrated Thermal Paper Edge Effect */
+        .receipt-paper {
+            background-color: #FAF9F5;
+            background-image: linear-gradient(to bottom, rgba(0,0,0,0.02) 50%, transparent 50%);
+            background-size: 100% 4px;
+            filter: drop-shadow(0 10px 14px rgba(30, 27, 24, 0.14));
+            position: relative;
+        }
+
+        .receipt-edge-top {
+            height: 12px;
+            width: 100%;
+            background: linear-gradient(-45deg, #FAF9F5 6px, transparent 0), linear-gradient(45deg, #FAF9F5 6px, transparent 0);
+            background-position: left-bottom;
+            background-repeat: repeat-x;
+            background-size: 12px 12px;
+        }
+
+        .receipt-edge-bottom {
+            height: 12px;
+            width: 100%;
+            background: linear-gradient(-135deg, #FAF9F5 6px, transparent 0), linear-gradient(135deg, #FAF9F5 6px, transparent 0);
+            background-position: left-top;
+            background-repeat: repeat-x;
+            background-size: 12px 12px;
+        }
+
+        /* Stamp Pop Animation */
+        @keyframes stampSlam {
+            0% {
+                opacity: 0;
+                transform: scale(2.4) rotate(-14deg);
+            }
+            65% {
+                opacity: 1;
+                transform: scale(0.92) rotate(-5deg);
+            }
+            85% {
+                transform: scale(1.04) rotate(-7deg);
+            }
+            100% {
+                opacity: 1;
+                transform: scale(1) rotate(-6deg);
+            }
+        }
+
+        .animate-stamp {
+            animation: stampSlam 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        /* Receipt Line Slide In */
+        @keyframes printLine {
+            from {
+                opacity: 0;
+                transform: translateY(-6px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .animate-print {
+            animation: printLine 0.25s ease-out forwards;
+        }
+
+        /* Hide number input arrows */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans selection:bg-mustard selection:text-charcoal">
+
+    <!-- Top Navigation / Drive-Thru Marquee Header -->
+    <header class="bg-ketchup border-b-4 border-charcoal text-white sticky top-0 z-30 shadow-md">
+        <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <!-- Brand Title -->
+            <div class="flex items-center gap-2.5">
+                <div class="bg-mustard text-charcoal w-10 h-10 rounded-xl border-2 border-charcoal flex items-center justify-center text-2xl shadow-sm transform -rotate-3">
+                    🍔
+                </div>
+                <div>
+                    <h1 class="font-display text-2xl sm:text-3xl tracking-tight leading-none text-mustard drop-shadow-[0_2px_0_rgba(30,27,24,1)]">
+                        DriveThrudle
+                    </h1>
+                    <p class="text-[11px] sm:text-xs font-semibold text-white/90 tracking-wide uppercase">
+                        2026 Menu Price Challenge
+                    </p>
+                </div>
+            </div>
+
+            <!-- Mode Switcher & How to Play -->
+            <div class="flex items-center gap-2">
+                <div class="bg-ketchupDark p-1 rounded-xl border-2 border-charcoal flex items-center text-xs sm:text-sm font-bold">
+                    <button id="btn-mode-daily" onclick="switchMode('daily')" class="px-3 py-1.5 rounded-lg transition-colors bg-mustard text-charcoal shadow-sm">
+                        📅 Daily Order
+                    </button>
+                    <button id="btn-mode-random" onclick="switchMode('random')" class="px-3 py-1.5 rounded-lg transition-colors text-white hover:text-mustard">
+                        🎲 Random Order
+                    </button>
+                </div>
+
+                <button onclick="toggleHelpModal(true)" aria-label="How to Play" class="w-9 h-9 rounded-xl bg-cream text-charcoal border-2 border-charcoal font-display font-bold text-lg flex items-center justify-center hover:bg-mustard transition-colors shadow-sm">
+                    ?
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Game Container -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-6 sm:py-8">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+            
+            <!-- Left / Top Column: Active Menu Item & Price Guesser (7 cols on desktop) -->
+            <div class="lg:col-span-7 flex flex-col gap-5">
+                
+                <!-- Round Progress Strip -->
+                <div class="bg-white rounded-2xl p-3.5 diner-card flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <span id="mode-badge" class="bg-mustard text-charcoal text-xs font-extrabold uppercase px-2.5 py-1 rounded-lg border-2 border-charcoal">
+                            DAILY #1
+                        </span>
+                        <span id="round-counter-text" class="font-bold text-sm sm:text-base text-charcoal">
+                            Item 1 of 5
+                        </span>
+                    </div>
+
+                    <!-- 5 Step Pips -->
+                    <div id="progress-pips" class="flex items-center gap-1.5 sm:gap-2">
+                        <!-- Rendered dynamically -->
+                    </div>
+                </div>
+
+                <!-- Main Interactive Game Stage (Switches between Active Round & Final Summary) -->
+                <div id="game-stage" class="bg-white rounded-3xl p-5 sm:p-7 diner-card relative overflow-hidden">
+                    <!-- Dynamic content injected here -->
+                </div>
+
+            </div>
+
+            <!-- Right / Bottom Column: Live Thermal Receipt (5 cols on desktop) -->
+            <div class="lg:col-span-5 w-full max-w-md mx-auto lg:max-w-none">
+                <div class="receipt-paper">
+                    <!-- Top Serrated Edge -->
+                    <div class="receipt-edge-top"></div>
+                    
+                    <div class="px-5 py-4 font-mono text-charcoal">
+                        <!-- Receipt Header -->
+                        <div class="text-center border-b-2 border-dashed border-charcoal/40 pb-3 mb-3">
+                            <div class="text-lg font-bold tracking-widest uppercase">DRIVETHRUDLE POS</div>
+                            <div class="text-xs text-charcoal/75">2026 NATIONAL MENU AUDIT</div>
+                            <div class="flex justify-between text-[11px] text-charcoal/70 mt-2 pt-1 border-t border-dotted border-charcoal/30">
+                                <span id="receipt-order-id">ORD: #D-2026</span>
+                                <span id="receipt-date">12/07/2026</span>
+                            </div>
+                        </div>
+
+                        <!-- Column Headers -->
+                        <div class="grid grid-cols-12 text-[11px] font-bold uppercase text-charcoal/70 border-b border-charcoal/30 pb-1.5 mb-2">
+                            <div class="col-span-6">ITEM</div>
+                            <div class="col-span-2 text-right">GUESS</div>
+                            <div class="col-span-2 text-right">REAL</div>
+                            <div class="col-span-2 text-right">DIFF</div>
+                        </div>
+
+                        <!-- Itemized Lines Container -->
+                        <div id="receipt-items-list" class="space-y-2.5 min-h-[195px] text-xs">
+                            <!-- Lines populated as rounds complete -->
+                        </div>
+
+                        <!-- Receipt Totals Footer -->
+                        <div class="border-t-2 border-dashed border-charcoal/50 mt-4 pt-3 space-y-1.5">
+                            <div class="flex justify-between text-xs text-charcoal/80">
+                                <span>ITEMS AUDITED:</span>
+                                <span id="receipt-count" class="font-bold">0 / 5</span>
+                            </div>
+                            <div class="flex justify-between text-xs text-charcoal/80">
+                                <span>GOAL SCORE:</span>
+                                <span>$0.00 (EXACT)</span>
+                            </div>
+                            <div class="flex justify-between items-baseline text-base sm:text-lg font-bold bg-mustard/30 px-2.5 py-2 rounded-lg border border-charcoal/20 mt-2">
+                                <span>TOTAL DIFF:</span>
+                                <span id="receipt-total-diff" class="text-ketchup text-xl">$0.00</span>
+                            </div>
+                        </div>
+
+                        <!-- Barcode Decoration -->
+                        <div class="mt-4 pt-3 border-t border-dashed border-charcoal/30 text-center">
+                            <div class="inline-flex items-stretch h-8 gap-[2px] opacity-80" aria-hidden="true">
+                                <span class="w-[2px] bg-charcoal"></span>
+                                <span class="w-[4px] bg-charcoal"></span>
+                                <span class="w-[1px] bg-charcoal"></span>
+                                <span class="w-[3px] bg-charcoal"></span>
+                                <span class="w-[1px] bg-charcoal"></span>
+                                <span class="w-[4px] bg-charcoal"></span>
+                                <span class="w-[2px] bg-charcoal"></span>
+                                <span class="w-[1px] bg-charcoal"></span>
+                                <span class="w-[3px] bg-charcoal"></span>
+                                <span class="w-[2px] bg-charcoal"></span>
+                                <span class="w-[4px] bg-charcoal"></span>
+                                <span class="w-[1px] bg-charcoal"></span>
+                                <span class="w-[2px] bg-charcoal"></span>
+                                <span class="w-[3px] bg-charcoal"></span>
+                                <span class="w-[1px] bg-charcoal"></span>
+                                <span class="w-[4px] bg-charcoal"></span>
+                                <span class="w-[2px] bg-charcoal"></span>
+                            </div>
+                            <div class="text-[10px] tracking-widest text-charcoal/60 mt-1">
+                                THANK YOU FOR DRIVING THRU!
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Bottom Serrated Edge -->
+                    <div class="receipt-edge-bottom"></div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Toast Notification Banner -->
+    <div id="toast-notification" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 transform translate-y-4">
+        <div class="bg-charcoal text-mustard font-bold text-sm px-5 py-3 rounded-2xl border-2 border-mustard shadow-xl flex items-center gap-2">
+            <span>📋</span>
+            <span id="toast-message">Receipt copied to clipboard!</span>
+        </div>
+    </div>
+
+    <!-- How to Play Modal -->
+    <div id="help-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-charcoal/60 backdrop-blur-xs p-4">
+        <div class="bg-cream rounded-3xl max-w-md w-full p-6 diner-card relative">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="font-display text-2xl text-ketchup">How to Play DriveThrudle</h2>
+                <button onclick="toggleHelpModal(false)" class="w-8 h-8 rounded-xl bg-white border-2 border-charcoal font-bold hover:bg-mustard transition-colors">✕</button>
+            </div>
+            
+            <div class="space-y-3 text-sm text-charcoal/90 leading-relaxed">
+                <p>
+                    Welcome to the <strong>2026 Drive-Thru Price Challenge</strong>! Your goal is to guess the real US menu price of <strong>5 iconic fast food items</strong>.
+                </p>
+                <div class="bg-white p-3.5 rounded-2xl border-2 border-charcoal/15 space-y-2">
+                    <div class="flex items-start gap-2.5">
+                        <span class="text-lg">🎯</span>
+                        <div><strong>Lower Score Wins:</strong> Just like Costcodle, the absolute difference between your guess and the real menu price is added to your receipt.</div>
+                    </div>
+                    <div class="flex items-start gap-2.5">
+                        <span class="text-lg">🟢</span>
+                        <div><strong>Spot On:</strong> Within <strong>$0.10</strong> of the real price.</div>
+                    </div>
+                    <div class="flex items-start gap-2.5">
+                        <span class="text-lg">🟡</span>
+                        <div><strong>Close:</strong> Within <strong>$0.75</strong> of the real price.</div>
+                    </div>
+                    <div class="flex items-start gap-2.5">
+                        <span class="text-lg">📅</span>
+                        <div><strong>Daily vs. Random:</strong> Play the seeded Daily Order to compare with friends, or switch to Random Order for endless rounds!</div>
+                    </div>
+                </div>
+            </div>
+
+            <button onclick="toggleHelpModal(false)" class="w-full mt-5 py-3 rounded-xl bg-mustard text-charcoal font-display text-lg diner-btn">
+                Let's Eat! 🍟
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. CURATED 2026 FAST FOOD MENU DATABASE
+        // ==========================================
+        const MENU_ITEMS = [
+            {
+                id: 1,
+                chain: "McDonald's",
+                chainColor: "#DA291C",
+                chainText: "#FFC72C",
+                name: "Big Mac (Sandwich Only)",
+                detail: "Two 100% beef patties, Special Sauce, lettuce, cheese, pickles, onions",
+                price: 5.99,
+                emoji: "🍔",
+                clue: "590 Calories • Debuted nationwide in 1968; à la carte sandwich price (not the meal)."
+            },
+            {
+                id: 2,
+                chain: "Chick-fil-A",
+                chainColor: "#E51636",
+                chainText: "#FFFFFF",
+                name: "Original Chicken Sandwich",
+                detail: "Pressure-cooked breaded chicken breast on a toasted buttered bun with pickles",
+                price: 5.49,
+                emoji: "🐔",
+                clue: "420 Calories • Sandwich only; famous for peanut-oil cooking and Sunday closures."
+            },
+            {
+                id: 3,
+                chain: "Taco Bell",
+                chainColor: "#702082",
+                chainText: "#FFFFFF",
+                name: "Bean Burrito",
+                detail: "Warm flour tortilla loaded with refried beans, red sauce, diced onions & cheddar",
+                price: 2.49,
+                emoji: "🌯",
+                clue: "360 Calories • One of Taco Bell's oldest surviving menu staples from the 1960s."
+            },
+            {
+                id: 4,
+                chain: "Wendy's",
+                chainColor: "#E2203D",
+                chainText: "#FFFFFF",
+                name: "Jr. Bacon Cheeseburger Biggie Bag",
+                detail: "JBC sandwich + 4-pc nuggets + Jr. fries + small soft drink",
+                price: 6.00,
+                emoji: "🥡",
+                clue: "950 Calories • The famous '4 for $4' evolved into this fixed-price bundle."
+            },
+            {
+                id: 5,
+                chain: "Five Guys",
+                chainColor: "#D9232E",
+                chainText: "#FFFFFF",
+                name: "Little Hamburger",
+                detail: "Single fresh hand-formed beef patty with unlimited free toppings",
+                price: 8.99,
+                emoji: "🍔",
+                clue: "540 Calories • Known for generous free toppings and foil-wrapped burgers."
+            },
+            {
+                id: 6,
+                chain: "Chipotle",
+                chainColor: "#441500",
+                chainText: "#FFFFFF",
+                name: "Chicken Burrito",
+                detail: "Adobo grilled chicken, cilantro-lime rice, beans, salsa, cheese & sour cream",
+                price: 10.75,
+                emoji: "🌯",
+                clue: "1,050 Calories • Base price for chicken entrée without guacamole or queso."
+            },
+            {
+                id: 7,
+                chain: "In-N-Out Burger",
+                chainColor: "#D9232E",
+                chainText: "#FFC72C",
+                name: "Double-Double",
+                detail: "Two beef patties, two slices of American cheese, lettuce, tomato & spread",
+                price: 5.85,
+                emoji: "🍔",
+                clue: "670 Calories • West Coast cult favorite famous for keeping prices under $6."
+            },
+            {
+                id: 8,
+                chain: "Subway",
+                chainColor: "#008C15",
+                chainText: "#FFC600",
+                name: "Footlong Oven-Roasted Turkey",
+                detail: "12-inch Italian bread with sliced turkey breast, veggies & condiments",
+                price: 9.49,
+                emoji: "🥖",
+                clue: "820 Calories • Long past the '$5 Footlong' era of 2008."
+            },
+            {
+                id: 9,
+                chain: "Popeyes",
+                chainColor: "#F37021",
+                chainText: "#FFFFFF",
+                name: "Classic Chicken Sandwich",
+                detail: "Buttermilk-battered crispy chicken breast, barrel-cured pickles & mayo on brioche",
+                price: 5.29,
+                emoji: "🍗",
+                clue: "700 Calories • Sparked the viral Chicken Sandwich Wars when it launched in 2019."
+            },
+            {
+                id: 10,
+                chain: "Starbucks",
+                chainColor: "#00704A",
+                chainText: "#FFFFFF",
+                name: "Grande Caffè Latte",
+                detail: "16 fl oz signature dark-roast espresso balanced with steamed milk & light foam",
+                price: 4.95,
+                emoji: "☕",
+                clue: "190 Calories • Standard 16 oz (Grande) hot or iced espresso beverage."
+            },
+            {
+                id: 11,
+                chain: "Dunkin'",
+                chainColor: "#FF671F",
+                chainText: "#FFFFFF",
+                name: "Medium Iced Coffee",
+                detail: "24 fl oz freshly brewed iced coffee with cream and sugar",
+                price: 3.49,
+                emoji: "🧊",
+                clue: "120 Calories • America's go-to morning drive-thru iced drip coffee."
+            },
+            {
+                id: 12,
+                chain: "Panda Express",
+                chainColor: "#D12026",
+                chainText: "#FFFFFF",
+                name: "Bowl (1 Side + 1 Entrée)",
+                detail: "Half chow mein / half fried rice topped with Orange Chicken",
+                price: 8.90,
+                emoji: "🥡",
+                clue: "950 Calories • The single-entrée Bowl size (smaller than the 2-entrée Plate)."
+            },
+            {
+                id: 13,
+                chain: "Raising Cane's",
+                chainColor: "#D8232A",
+                chainText: "#FFFFFF",
+                name: "The Box Combo",
+                detail: "4 chicken fingers, crinkle-cut fries, Cane's sauce, Texas toast, coleslaw & drink",
+                price: 11.49,
+                emoji: "🍗",
+                clue: "1,290 Calories • Their flagship combo meal including a regular fountain drink."
+            },
+            {
+                id: 14,
+                chain: "Shake Shack",
+                chainColor: "#009A44",
+                chainText: "#FFFFFF",
+                name: "Single ShackBurger",
+                detail: "100% Angus beef cheeseburger with lettuce, tomato & ShackSauce on potato bun",
+                price: 7.29,
+                emoji: "🍔",
+                clue: "530 Calories • Fast-casual single cheeseburger; fries and shake sold separately."
+            },
+            {
+                id: 15,
+                chain: "KFC",
+                chainColor: "#A3080C",
+                chainText: "#FFFFFF",
+                name: "Famous Bowl",
+                detail: "Mashed potatoes layered with sweet corn, crispy popcorn chicken, gravy & cheese",
+                price: 5.99,
+                emoji: "🥣",
+                clue: "740 Calories • Introduced in 2006; layers five ingredients in one bowl."
+            },
+            {
+                id: 16,
+                chain: "Sonic Drive-In",
+                chainColor: "#E4002B",
+                chainText: "#FFC72C",
+                name: "Route 44 Cherry Limeade",
+                detail: "44 fl oz massive cup of Sprite, real lime juice, cherry syrup & pebble ice",
+                price: 3.69,
+                emoji: "🥤",
+                clue: "330 Calories • Sonic's iconic 44-ounce styrofoam-cup specialty drink."
+            },
+            {
+                id: 17,
+                chain: "Culver's",
+                chainColor: "#005696",
+                chainText: "#FFFFFF",
+                name: "Single ButterBurger with Cheese",
+                detail: "Fresh seared beef patty, Wisconsin cheddar on a lightly buttered toasted bun",
+                price: 5.19,
+                emoji: "🍔",
+                clue: "460 Calories • Midwest icon famous for buttered buns and Frozen Custard."
+            },
+            {
+                id: 18,
+                chain: "Wingstop",
+                chainColor: "#006838",
+                chainText: "#FFFFFF",
+                name: "10-Piece Classic Wings (À La Carte)",
+                detail: "Bone-in wings tossed in Lemon Pepper or Mango Habanero + 1 ranch dip",
+                price: 12.49,
+                emoji: "🍗",
+                clue: "820 Calories • Wings and 1 dip only (not the combo with fries and drink)."
+            }
+        ];
+
+        // ==========================================
+        // 2. GAME STATE & SEEDED RNG
+        // ==========================================
+        let gameState = {
+            mode: 'daily', // 'daily' or 'random'
+            items: [],
+            currentIndex: 0,
+            currentGuess: 5.00,
+            phase: 'guessing', // 'guessing' | 'revealed' | 'summary'
+            clueOpen: false,
+            history: [] // Array of { item, guess, actual, diff, signedDiff, rating }
+        };
+
+        // Deterministic PRNG (Mulberry32) so Daily Order is identical for everyone on a given date
+        function mulberry32(seed) {
+            return function() {
+                let t = seed += 0x6D2B79F5;
+                t = Math.imul(t ^ t >>> 15, t | 1);
+                t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+                return ((t ^ t >>> 14) >>> 0) / 4294967296;
+            };
+        }
+
+        function getDailySeedInfo() {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const day = String(now.getDate()).padStart(2, '0');
+            const dateStr = `${month}/${day}/${year}`;
+            const numericSeed = parseInt(`${year}${month}${day}`, 10);
+
+            // Calculate Day # since Jan 1, 2026
+            const epoch = new Date(2026, 0, 1);
+            const diffDays = Math.max(1, Math.floor((now - epoch) / (1000 * 60 * 60 * 24)) + 1);
+
+            return { dateStr, numericSeed, dayNumber: diffDays };
+        }
+
+        function pickFiveItems(mode) {
+            const pool = [...MENU_ITEMS];
+            let rng = Math.random;
+
+            if (mode === 'daily') {
+                const { numericSeed } = getDailySeedInfo();
+                rng = mulberry32(numericSeed);
+            }
+
+            // Fisher-Yates shuffle
+            for (let i = pool.length - 1; i > 0; i--) {
+                const j = Math.floor(rng() * (i + 1));
+                [pool[i], pool[j]] = [pool[j], pool[i]];
+            }
+
+            return pool.slice(0, 5);
+        }
+
+        // ==========================================
+        // 3. GAME LIFECYCLE CONTROLS
+        // ==========================================
+        function initGame(mode = 'daily') {
+            gameState = {
+                mode: mode,
+                items: pickFiveItems(mode),
+                currentIndex: 0,
+                currentGuess: 5.00,
+                phase: 'guessing',
+                clueOpen: false,
+                history: []
+            };
+
+            updateHeaderModeUI();
+            updateReceiptHeader();
+            renderAll();
+        }
+
+        function switchMode(newMode) {
+            if (gameState.mode === newMode && gameState.phase !== 'summary' && gameState.history.length === 0) {
+                return;
+            }
+            initGame(newMode);
+        }
+
+        function updateHeaderModeUI() {
+            const dailyBtn = document.getElementById('btn-mode-daily');
+            const randomBtn = document.getElementById('btn-mode-random');
+
+            if (gameState.mode === 'daily') {
+                dailyBtn.className = "px-3 py-1.5 rounded-lg transition-colors bg-mustard text-charcoal shadow-sm";
+                randomBtn.className = "px-3 py-1.5 rounded-lg transition-colors text-white hover:text-mustard";
+            } else {
+                randomBtn.className = "px-3 py-1.5 rounded-lg transition-colors bg-mustard text-charcoal shadow-sm";
+                dailyBtn.className = "px-3 py-1.5 rounded-lg transition-colors text-white hover:text-mustard";
+            }
+        }
+
+        function updateReceiptHeader() {
+            const { dateStr, dayNumber } = getDailySeedInfo();
+            document.getElementById('receipt-date').textContent = dateStr;
+
+            if (gameState.mode === 'daily') {
+                document.getElementById('receipt-order-id').textContent = `ORD: #DAILY-${dayNumber}`;
+                document.getElementById('mode-badge').textContent = `DAILY #${dayNumber}`;
+            } else {
+                const randCode = Math.floor(1000 + Math.random() * 9000);
+                document.getElementById('receipt-order-id').textContent = `ORD: #RND-${randCode}`;
+                document.getElementById('mode-badge').textContent = `RANDOM ORDER`;
+            }
+        }
+
+        // ==========================================
+        // 4. INPUT & ROUND SUBMISSION LOGIC
+        // ==========================================
+        function adjustGuess(delta) {
+            if (gameState.phase !== 'guessing') return;
+            const inputEl = document.getElementById('price-input');
+            let val = parseFloat(inputEl ? inputEl.value : gameState.currentGuess);
+            if (isNaN(val)) val = 0;
+            val = Math.max(0.01, Math.min(99.99, +(val + delta).toFixed(2)));
+            gameState.currentGuess = val;
+            if (inputEl) {
+                inputEl.value = val.toFixed(2);
+            }
+        }
+
+        function handleInputChange(valStr) {
+            const parsed = parseFloat(valStr);
+            if (!isNaN(parsed)) {
+                gameState.currentGuess = Math.max(0, Math.min(99.99, parsed));
+            }
+        }
+
+        function toggleClue() {
+            gameState.clueOpen = !gameState.clueOpen;
+            renderGameStage();
+        }
+
+        function submitGuess() {
+            if (gameState.phase !== 'guessing') return;
+
+            const inputEl = document.getElementById('price-input');
+            let guessVal = inputEl ? parseFloat(inputEl.value) : gameState.currentGuess;
+            if (isNaN(guessVal) || guessVal < 0) {
+                guessVal = 0.00;
+            }
+            guessVal = +guessVal.toFixed(2);
+            gameState.currentGuess = guessVal;
+
+            const currentItem = gameState.items[gameState.currentIndex];
+            const actual = currentItem.price;
+            const absDiff = +Math.abs(actual - guessVal).toFixed(2);
+            const signedDiff = +(guessVal - actual).toFixed(2); // positive = over, negative = under
+
+            // Determine Accuracy Badge
+            let rating = {
+                label: "WAY OFF",
+                emoji: "🟥",
+                bgClass: "bg-ketchup text-white",
+                subtext: signedDiff > 0 ? `Over by $${absDiff.toFixed(2)}` : `Under by $${absDiff.toFixed(2)}`
+            };
+
+            if (absDiff === 0) {
+                rating = {
+                    label: "EXACT MATCH!",
+                    emoji: "💎",
+                    bgClass: "bg-emerald-500 text-white",
+                    subtext: "$0.00 difference — Perfection!"
+                };
+            } else if (absDiff <= 0.15) {
+                rating = {
+                    label: "SPOT ON!",
+                    emoji: "🟩",
+                    bgClass: "bg-emerald-500 text-white",
+                    subtext: signedDiff > 0 ? `Only $${absDiff.toFixed(2)} over` : `Only $${absDiff.toFixed(2)} under`
+                };
+            } else if (absDiff <= 0.75) {
+                rating = {
+                    label: "SO CLOSE!",
+                    emoji: "🟨",
+                    bgClass: "bg-mustard text-charcoal",
+                    subtext: signedDiff > 0 ? `Over by $${absDiff.toFixed(2)}` : `Under by $${absDiff.toFixed(2)}`
+                };
+            } else if (absDiff <= 1.75) {
+                rating = {
+                    label: signedDiff > 0 ? "A BIT OVER" : "A BIT UNDER",
+                    emoji: "🟧",
+                    bgClass: "bg-orange-500 text-white",
+                    subtext: signedDiff > 0 ? `+$${absDiff.toFixed(2)} too high` : `-$${absDiff.toFixed(2)} too low`
+                };
+            }
+
+            gameState.history.push({
+                item: currentItem,
+                guess: guessVal,
+                actual: actual,
+                diff: absDiff,
+                signedDiff: signedDiff,
+                rating: rating
+            });
+
+            gameState.phase = 'revealed';
+            renderAll();
+        }
+
+        function nextRound() {
+            if (gameState.currentIndex < 4) {
+                gameState.currentIndex += 1;
+                gameState.currentGuess = 5.00;
+                gameState.clueOpen = false;
+                gameState.phase = 'guessing';
+            } else {
+                gameState.phase = 'summary';
+            }
+            renderAll();
+        }
+
+        // ==========================================
+        // 5. RANKING & SHAREABLE SUMMARY
+        // ==========================================
+        function getTotalDiff() {
+            return +gameState.history.reduce((sum, entry) => sum + entry.diff, 0).toFixed(2);
+        }
+
+        function getPlayerRank(totalDiff) {
+            if (totalDiff <= 1.50) {
+                return {
+                    title: "Drive-Thru Legend",
+                    badge: "🏆",
+                    color: "bg-emerald-500 text-white",
+                    desc: "You know the 2026 value menu down to the penny. Corporate pricing teams fear you!"
+                };
+            } else if (totalDiff <= 3.50) {
+                return {
+                    title: "Value Menu Regular",
+                    badge: "🍟",
+                    color: "bg-mustard text-charcoal",
+                    desc: "Solid instincts! You clearly know your way around the drive-thru lane."
+                };
+            } else if (totalDiff <= 6.50) {
+                return {
+                    title: "Casual Craver",
+                    badge: "🥤",
+                    color: "bg-orange-500 text-white",
+                    desc: "Not bad, though 2026 fast-food inflation caught you off guard on an item or two."
+                };
+            } else {
+                return {
+                    title: "Out-of-Touch Foodie",
+                    badge: "💸",
+                    color: "bg-ketchup text-white",
+                    desc: "Still thinking it's 2016 dollar-menu prices? Time to check the drive-thru menu board!"
+                };
+            }
+        }
+
+        function getShareUrl() {
+            const href = window.location.href || '';
+            if (href.startsWith('http://') || href.startsWith('https://')) {
+                return href.split('#')[0].split('?')[0];
+            }
+            return 'https://drivethrudle.app';
+        }
+
+        function buildScorecardSummary(includeUrl = true) {
+            const totalDiff = getTotalDiff();
+            const rank = getPlayerRank(totalDiff);
+            const { dateStr, dayNumber } = getDailySeedInfo();
+            const headerLabel = gameState.mode === 'daily'
+                ? `DriveThrudle #${dayNumber} (${dateStr})`
+                : `DriveThrudle (Random Order)`;
+
+            // Spoiler-free 5-round emoji & directional/accuracy breakdown (never reveals real prices)
+            const emojiGrid = gameState.history.map(h => h.rating.emoji).join('');
+            const roundLines = gameState.history.map((h, idx) => {
+                if (h.diff === 0) {
+                    return `${h.rating.emoji} #${idx + 1}: $0.00 off (Exact!)`;
+                }
+                const directionHint = h.signedDiff > 0 ? 'over' : 'under';
+                return `${h.rating.emoji} #${idx + 1}: $${h.diff.toFixed(2)} ${directionHint}`;
+            });
+
+            const lines = [
+                `🍔 ${headerLabel}`,
+                `🧾 Total Diff: $${totalDiff.toFixed(2)} | ${rank.badge} ${rank.title}`,
+                emojiGrid,
+                ``,
+                ...roundLines,
+                ``,
+                `Can you beat my receipt?`
+            ];
+
+            if (includeUrl) {
+                lines.push(getShareUrl());
+            }
+
+            return lines.join('\n');
+        }
+
+        async function writeTextToClipboard(text) {
+            // Try modern Clipboard API first when available in secure contexts
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                try {
+                    await navigator.clipboard.writeText(text);
+                    return true;
+                } catch (err) {
+                    // Fall through to execCommand fallback if blocked by iframe permissions
+                }
+            }
+
+            const tempTextArea = document.createElement('textarea');
+            tempTextArea.value = text;
+            tempTextArea.setAttribute('readonly', '');
+            tempTextArea.style.position = 'fixed';
+            tempTextArea.style.left = '-9999px';
+            document.body.appendChild(tempTextArea);
+            tempTextArea.select();
+            let copied = false;
+            try {
+                copied = document.execCommand('copy');
+            } catch (err) {
+                copied = false;
+            }
+            document.body.removeChild(tempTextArea);
+            return copied;
+        }
+
+        async function copyReceiptResults() {
+            const fullShareText = buildScorecardSummary(true);
+            const copied = await writeTextToClipboard(fullShareText);
+            if (copied) {
+                showToast("Copied to clipboard!", "📋");
+            } else {
+                showToast("Unable to copy — select the scorecard box manually.", "⚠️");
+            }
+        }
+
+        async function shareReceiptResults() {
+            const shareUrl = getShareUrl();
+            const textWithoutUrl = buildScorecardSummary(false);
+            const fullShareText = buildScorecardSummary(true);
+
+            if (navigator.share) {
+                try {
+                    await navigator.share({
+                        title: 'DriveThrudle — Daily Fast Food Receipt',
+                        text: textWithoutUrl,
+                        url: shareUrl
+                    });
+                    showToast("Shared!", "🚀");
+                    return;
+                } catch (err) {
+                    // User dismissed the native share sheet intentionally
+                    if (err && err.name === 'AbortError') {
+                        return;
+                    }
+                    // Otherwise fall back seamlessly to clipboard copy
+                }
+            }
+
+            const copied = await writeTextToClipboard(fullShareText);
+            if (copied) {
+                showToast("Copied to clipboard!", "📋");
+            } else {
+                showToast("Unable to share — copy the scorecard below.", "⚠️");
+            }
+        }
+
+        function showToast(msg, icon = "📋") {
+            const toast = document.getElementById('toast-notification');
+            const msgEl = document.getElementById('toast-message');
+            const iconEl = toast.querySelector('span:first-child');
+            if (iconEl) iconEl.textContent = icon;
+            msgEl.textContent = msg;
+            toast.classList.remove('opacity-0', 'translate-y-4');
+            toast.classList.add('opacity-100', 'translate-y-0');
+
+            clearTimeout(window.toastTimer);
+            window.toastTimer = setTimeout(() => {
+                toast.classList.remove('opacity-100', 'translate-y-0');
+                toast.classList.add('opacity-0', 'translate-y-4');
+            }, 2600);
+        }
+
+        function toggleHelpModal(show) {
+            const modal = document.getElementById('help-modal');
+            if (show) {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            } else {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        }
+
+        // ==========================================
+        // 6. RENDERING ENGINE
+        // ==========================================
+        function renderAll() {
+            renderProgressPips();
+            renderGameStage();
+            renderReceipt();
+        }
+
+        function renderProgressPips() {
+            const pipsContainer = document.getElementById('progress-pips');
+            const counterText = document.getElementById('round-counter-text');
+
+            if (gameState.phase === 'summary') {
+                counterText.textContent = "Order Complete!";
+            } else {
+                counterText.textContent = `Item ${gameState.currentIndex + 1} of 5`;
+            }
+
+            let html = '';
+            for (let i = 0; i < 5; i++) {
+                const completed = gameState.history[i];
+                const isCurrent = (i === gameState.currentIndex && gameState.phase !== 'summary');
+
+                if (completed) {
+                    let pipColor = 'bg-ketchup text-white';
+                    if (completed.diff <= 0.15) pipColor = 'bg-emerald-500 text-white';
+                    else if (completed.diff <= 0.75) pipColor = 'bg-mustard text-charcoal';
+                    else if (completed.diff <= 1.75) pipColor = 'bg-orange-500 text-white';
+
+                    html += `
+                        <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-full ${pipColor} border-2 border-charcoal flex items-center justify-center text-xs font-bold shadow-xs" title="Item ${i + 1}: $${completed.diff.toFixed(2)} diff">
+                            ✓
+                        </div>
+                    `;
+                } else if (isCurrent) {
+                    html += `
+                        <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-mustard text-charcoal border-2 border-charcoal flex items-center justify-center text-xs font-extrabold ring-2 ring-mustard/50">
+                            ${i + 1}
+                        </div>
+                    `;
+                } else {
+                    html += `
+                        <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-cream text-charcoal/40 border-2 border-charcoal/25 flex items-center justify-center text-xs font-bold">
+                            ${i + 1}
+                        </div>
+                    `;
+                }
+            }
+            pipsContainer.innerHTML = html;
+        }
+
+        function renderGameStage() {
+            const stage = document.getElementById('game-stage');
+
+            // SUMMARY VIEW (After 5 Rounds)
+            if (gameState.phase === 'summary') {
+                const totalDiff = getTotalDiff();
+                const rank = getPlayerRank(totalDiff);
+                const bestItem = [...gameState.history].sort((a, b) => a.diff - b.diff)[0];
+                const scorecardPreview = buildScorecardSummary(true);
+
+                stage.innerHTML = `
+                    <div class="text-center space-y-5">
+                        <div class="inline-flex items-center justify-center w-20 h-20 rounded-3xl bg-cream border-3 border-charcoal text-5xl shadow-md">
+                            ${rank.badge}
+                        </div>
+
+                        <div>
+                            <div class="text-xs font-extrabold uppercase tracking-widest text-charcoal/60 mb-1">
+                                FINAL DRIVE-THRU RANK
+                            </div>
+                            <h2 class="font-display text-3xl sm:text-4xl text-charcoal">
+                                ${rank.title}
+                            </h2>
+                            <p class="text-sm text-charcoal/80 max-w-md mx-auto mt-1.5">
+                                ${rank.desc}
+                            </p>
+                        </div>
+
+                        <!-- Total Difference Callout Box -->
+                        <div class="bg-cream rounded-2xl p-4 border-2 border-charcoal max-w-sm mx-auto">
+                            <div class="text-xs font-bold uppercase text-charcoal/60">Total Receipt Difference</div>
+                            <div class="font-mono text-4xl font-extrabold text-ketchup mt-1">
+                                $${totalDiff.toFixed(2)}
+                            </div>
+                            <div class="text-xs text-charcoal/70 mt-1">
+                                Closest guess: <strong>${bestItem.item.chain} ${bestItem.item.name}</strong> ($${bestItem.diff.toFixed(2)} off)
+                            </div>
+                        </div>
+
+                        <!-- Spoiler-Free Daily Scorecard Preview -->
+                        <div class="max-w-sm mx-auto text-left bg-paper rounded-2xl p-3.5 border-2 border-dashed border-charcoal/35">
+                            <div class="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-charcoal/60 mb-1.5">
+                                <span>Spoiler-Free Scorecard</span>
+                                <span>No prices leaked</span>
+                            </div>
+                            <pre class="font-mono text-xs text-charcoal whitespace-pre-wrap leading-relaxed select-all">${scorecardPreview}</pre>
+                        </div>
+
+                        <!-- Share, Copy & Replay Action Buttons -->
+                        <div class="space-y-3 pt-1">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <button type="button" onclick="shareReceiptResults()" class="py-3.5 px-5 rounded-2xl bg-mustard hover:bg-mustardDark text-charcoal font-display text-lg diner-btn flex items-center justify-center gap-2">
+                                    <span>📤</span> Share Receipt
+                                </button>
+                                <button type="button" onclick="copyReceiptResults()" class="py-3.5 px-5 rounded-2xl bg-cream hover:bg-white text-charcoal font-display text-lg diner-btn flex items-center justify-center gap-2">
+                                    <span>📋</span> Copy Scorecard
+                                </button>
+                            </div>
+                            <button type="button" onclick="initGame('random')" class="w-full py-3.5 px-5 rounded-2xl bg-ketchup hover:bg-ketchupDark text-white font-display text-lg diner-btn flex items-center justify-center gap-2">
+                                <span>🎲</span> Play Another Order
+                            </button>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+
+            // ACTIVE ITEM VIEW ('guessing' or 'revealed')
+            const item = gameState.items[gameState.currentIndex];
+            const isRevealed = gameState.phase === 'revealed';
+            const roundResult = isRevealed ? gameState.history[gameState.currentIndex] : null;
+
+            stage.innerHTML = `
+                <!-- Top Chain Pill & Menu Clue Toggle -->
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                    <span style="background-color: ${item.chainColor}; color: ${item.chainText};" class="px-3.5 py-1 rounded-xl border-2 border-charcoal font-extrabold text-xs sm:text-sm tracking-wide uppercase shadow-xs">
+                        ${item.chain}
+                    </span>
+
+                    <button onclick="toggleClue()" class="text-xs font-bold px-3 py-1.5 rounded-xl bg-cream hover:bg-mustard/60 border-2 border-charcoal/20 text-charcoal transition-colors flex items-center gap-1.5">
+                        <span>💡</span> ${gameState.clueOpen ? 'Hide Menu Clue' : 'Menu Clue'}
+                    </button>
+                </div>
+
+                <!-- Optional Menu Clue Drawer -->
+                ${gameState.clueOpen ? `
+                    <div class="mb-4 p-3 rounded-2xl bg-mustard/25 border-2 border-dashed border-charcoal/40 text-xs sm:text-sm text-charcoal font-medium animate-print">
+                        <strong>Drive-Thru Intel:</strong> ${item.clue}
+                    </div>
+                ` : ''}
+
+                <!-- Hero Food Item Showcase -->
+                <div class="flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-5 bg-cream p-4 sm:p-5 rounded-2xl border-2 border-charcoal/15 mb-6">
+                    <div class="w-20 h-20 sm:w-24 sm:h-24 shrink-0 rounded-2xl bg-white border-2 border-charcoal flex items-center justify-center text-5xl sm:text-6xl shadow-sm select-none">
+                        ${item.emoji}
+                    </div>
+                    <div class="text-center sm:text-left">
+                        <h2 class="font-display text-2xl sm:text-3xl text-charcoal leading-tight">
+                            ${item.name}
+                        </h2>
+                        <p class="text-xs sm:text-sm text-charcoal/75 mt-1.5 leading-relaxed">
+                            ${item.detail}
+                        </p>
+                        <div class="inline-block mt-2 text-[11px] font-bold uppercase tracking-wider text-charcoal/50 bg-white px-2 py-0.5 rounded-md border border-charcoal/15">
+                            2026 US Avg Menu Price
+                        </div>
+                    </div>
+                </div>
+
+                ${!isRevealed ? `
+                    <!-- GUESSING CONTROLS -->
+                    <div class="space-y-4">
+                        <label for="price-input" class="block text-center text-xs font-extrabold uppercase tracking-wider text-charcoal/70">
+                            Enter Your Price Guess
+                        </label>
+
+                        <!-- Currency Input Box -->
+                        <div class="max-w-xs mx-auto relative">
+                            <span class="absolute left-4 top-1/2 -translate-y-1/2 font-mono text-2xl sm:text-3xl font-bold text-charcoal/60 pointer-events-none">
+                                $
+                            </span>
+                            <input
+                                id="price-input"
+                                type="number"
+                                step="0.01"
+                                min="0.01"
+                                max="99.99"
+                                inputmode="decimal"
+                                value="${gameState.currentGuess.toFixed(2)}"
+                                oninput="handleInputChange(this.value)"
+                                onkeydown="if(event.key === 'Enter') submitGuess()"
+                                class="w-full pl-10 pr-4 py-3.5 text-center font-mono text-3xl sm:text-4xl font-bold bg-cream rounded-2xl border-3 border-charcoal focus:outline-none focus:ring-4 focus:ring-mustard"
+                            />
+                        </div>
+
+                        <!-- Quick Nudge Buttons -->
+                        <div class="flex flex-wrap items-center justify-center gap-2">
+                            <button type="button" onclick="adjustGuess(-0.50)" class="px-3 py-2 rounded-xl bg-white hover:bg-cream border-2 border-charcoal font-mono text-xs sm:text-sm font-bold active:translate-y-0.5 transition-transform">
+                                -$0.50
+                            </button>
+                            <button type="button" onclick="adjustGuess(-0.10)" class="px-3 py-2 rounded-xl bg-white hover:bg-cream border-2 border-charcoal font-mono text-xs sm:text-sm font-bold active:translate-y-0.5 transition-transform">
+                                -$0.10
+                            </button>
+                            <button type="button" onclick="adjustGuess(0.10)" class="px-3 py-2 rounded-xl bg-white hover:bg-cream border-2 border-charcoal font-mono text-xs sm:text-sm font-bold active:translate-y-0.5 transition-transform">
+                                +$0.10
+                            </button>
+                            <button type="button" onclick="adjustGuess(0.50)" class="px-3 py-2 rounded-xl bg-white hover:bg-cream border-2 border-charcoal font-mono text-xs sm:text-sm font-bold active:translate-y-0.5 transition-transform">
+                                +$0.50
+                            </button>
+                        </div>
+
+                        <!-- Submit Guess CTA -->
+                        <button type="button" onclick="submitGuess()" class="w-full py-4 rounded-2xl bg-ketchup hover:bg-ketchupDark text-white font-display text-xl tracking-wide diner-btn mt-2">
+                            Lock In Price 🔒
+                        </button>
+                    </div>
+                ` : `
+                    <!-- REVEAL RESULT FEEDBACK -->
+                    <div class="space-y-5">
+                        <div class="bg-cream rounded-2xl p-4 sm:p-5 border-2 border-charcoal relative">
+                            <!-- Animated Accuracy Stamp -->
+                            <div class="flex justify-center mb-3">
+                                <span class="inline-block px-4 py-1.5 rounded-xl border-3 border-charcoal font-display text-lg sm:text-xl tracking-wide uppercase shadow-md animate-stamp ${roundResult.rating.bgClass}">
+                                    ${roundResult.rating.emoji} ${roundResult.rating.label}
+                                </span>
+                            </div>
+
+                            <!-- Guess vs Actual Comparison -->
+                            <div class="grid grid-cols-2 gap-3 text-center mt-2">
+                                <div class="bg-white p-3 rounded-xl border-2 border-charcoal/15">
+                                    <div class="text-[11px] font-bold uppercase text-charcoal/60">Your Guess</div>
+                                    <div class="font-mono text-xl sm:text-2xl font-bold text-charcoal mt-0.5">
+                                        $${roundResult.guess.toFixed(2)}
+                                    </div>
+                                </div>
+                                <div class="bg-white p-3 rounded-xl border-2 border-charcoal">
+                                    <div class="text-[11px] font-bold uppercase text-ketchup">Actual Menu Price</div>
+                                    <div class="font-mono text-xl sm:text-2xl font-extrabold text-charcoal mt-0.5">
+                                        $${roundResult.actual.toFixed(2)}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="text-center mt-3 text-xs sm:text-sm font-bold text-charcoal/80">
+                                ${roundResult.rating.subtext} • Added <span class="font-mono text-ketchup">+$${roundResult.diff.toFixed(2)}</span> to receipt
+                            </div>
+                        </div>
+
+                        <!-- Next Item / Final Receipt Button -->
+                        <button type="button" onclick="nextRound()" class="w-full py-4 rounded-2xl bg-mustard text-charcoal font-display text-xl tracking-wide diner-btn">
+                            ${gameState.currentIndex < 4 ? 'Next Menu Item ➡️' : 'View Final Receipt 🧾'}
+                        </button>
+                    </div>
+                `}
+            `;
+
+            // Auto-focus price input on desktop for fast keyboard entry
+            if (!isRevealed && window.innerWidth >= 768) {
+                const inputEl = document.getElementById('price-input');
+                if (inputEl) {
+                    inputEl.focus();
+                    inputEl.select();
+                }
+            }
+        }
+
+        function renderReceipt() {
+            const listEl = document.getElementById('receipt-items-list');
+            const countEl = document.getElementById('receipt-count');
+            const totalDiffEl = document.getElementById('receipt-total-diff');
+
+            const completedCount = gameState.history.length;
+            const totalDiff = getTotalDiff();
+
+            countEl.textContent = `${completedCount} / 5`;
+            totalDiffEl.textContent = `$${totalDiff.toFixed(2)}`;
+
+            let rowsHtml = '';
+
+            // Render completed items
+            gameState.history.forEach((entry, idx) => {
+                const shortName = `${entry.item.chain} ${entry.item.name}`;
+                const diffColor = entry.diff <= 0.15 ? 'text-emerald-700 font-bold' : (entry.diff <= 0.75 ? 'text-amber-700 font-bold' : 'text-ketchup font-bold');
+
+                rowsHtml += `
+                    <div class="grid grid-cols-12 items-start border-b border-dotted border-charcoal/20 pb-2 animate-print">
+                        <div class="col-span-6 pr-1 leading-tight">
+                            <span class="font-bold">${idx + 1}.</span> ${shortName}
+                        </div>
+                        <div class="col-span-2 text-right text-charcoal/80">
+                            $${entry.guess.toFixed(2)}
+                        </div>
+                        <div class="col-span-2 text-right font-bold">
+                            $${entry.actual.toFixed(2)}
+                        </div>
+                        <div class="col-span-2 text-right ${diffColor}">
+                            $${entry.diff.toFixed(2)}
+                        </div>
+                    </div>
+                `;
+            });
+
+            // Render remaining placeholder rows so receipt maintains steady layout
+            for (let i = completedCount; i < 5; i++) {
+                const isNext = (i === gameState.currentIndex && gameState.phase !== 'summary');
+                rowsHtml += `
+                    <div class="grid grid-cols-12 items-center border-b border-dotted border-charcoal/15 pb-2 ${isNext ? 'text-charcoal/60 font-bold' : 'text-charcoal/30'}">
+                        <div class="col-span-6">
+                            ${i + 1}. ${isNext ? '[AUDITING NOW...]' : '---'}
+                        </div>
+                        <div class="col-span-2 text-right">--</div>
+                        <div class="col-span-2 text-right">--</div>
+                        <div class="col-span-2 text-right">--</div>
+                    </div>
+                `;
+            }
+
+            listEl.innerHTML = rowsHtml;
+        }
+
+        // Boot up the game on window load
+        window.onload = function() {
+            initGame('daily');
+        };
+    </script>
+</body>
+</html>
